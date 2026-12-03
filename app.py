@@ -1,11 +1,11 @@
-"""이헤슬의 오른팔 — Streamlit 앱.  실행: streamlit run app.py"""
+"""이헤슬비서 — Streamlit 앱.  실행: streamlit run app.py"""
 import pandas as pd
 import streamlit as st
 
 import core
 import llm
 
-st.set_page_config(page_title="이헤슬의 오른팔", page_icon="🦾", layout="wide")
+st.set_page_config(page_title="이헤슬비서", page_icon="🦾", layout="wide")
 
 
 @st.cache_resource
@@ -36,7 +36,7 @@ def show_df(df: pd.DataFrame):
 
 # ------------------------------------------------------------------ 사이드바
 with st.sidebar:
-    st.title("🦾 이헤슬의 오른팔")
+    st.title("🦾 이헤슬비서")
     st.caption("실수를 막고 접근 권한을 관리하는 회계 AI 비서")
     user = st.selectbox("사용자", list(core.USERS), index=1,
                         format_func=lambda u: f"{u} · {core.USERS[u]['role']}")
