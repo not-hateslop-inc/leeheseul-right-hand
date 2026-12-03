@@ -1,0 +1,101 @@
+"""선택형 LLM 계층. OPENAI_API_KEY가 있으면 켜지고, 없으면 core의 규칙 기반으로 동작한다.
+
+- LLM은 (1) 질문 → 조회 도구 선택(Tool Calling), (2) 장부 입력 → 예산 ID·거래처·일정 선택(JSON)만 한다.
+- 금액 계산과 권한 검사는 항상 core가 한다.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+import pandas as pd
+
+import core
+
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+
+
+def available() -> bool:
+    if not os.getenv("OPENAI_API_KEY"):
+        return False
+    try:
+        import openai  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _client():
+    from openai import OpenAI
+    return OpenAI()
+
+
+def _jsonable(x):
+    if isinstance(x, pd.DataFrame):
+        return x.to_dict("records")
+    if isinstance(x, dict):
+        return {k: _jsonable(v) for k, v in x.items()}
+    return x
+
+
+SYSTEM_QA = """너는 주식회사 헤이트슬롭 재무·회계부의 AI 비서 '이헤슬의 오른팔'이다.
+규칙:
+- 금액은 반드시 도구 결과에 있는 숫자만 사용한다. 직접 더하거나 추정하지 않는다.
+- 답변 끝에 근거 기록 ID(BUD-, TXN-, CLM-, PAY-, EVT-)를 '근거:'로 나열한다.
+- 도구가 권한 오류를 돌려주면 그 사유를 그대로 정중히 안내하고 다른 부서 데이터를 추측하지 않는다.
+- 한국어로 3~6문장, 금액은 1,234,000원 형식.
+현재 사용자: {user} ({role}). 데이터 기준일: {base}."""
+
+
+def answer(store: core.Store, user: str, question: str) -> dict:
+    """Tool Calling Agent: 질문 → 도구 호출(권한 적용) → 답변."""
+    client = _client()
+    msgs = [
+        {"role": "system", "content": SYSTEM_QA.format(user=user, role=core.USERS[user]["role"], base=core.BASE_DATE)},
+        {"role": "user", "content": question},
+    ]
+    calls, results = [], []
+    for _ in range(3):
+        r = client.chat.completions.create(model=MODEL, messages=msgs, tools=core.tool_spec(), temperature=0)
+        m = r.choices[0].message
+        if not m.tool_calls:
+            return {"text": m.content, "calls": calls, "results": results}
+        msgs.append(m)
+        for tc in m.tool_calls:
+            args = json.loads(tc.function.arguments or "{}")
+            calls.append((tc.function.name, args))
+            try:
+                res = core.run_tool(store, user, tc.function.name, args)
+                results.append((tc.function.name, res))
+                payload = json.dumps(_jsonable(res), ensure_ascii=False, default=str)
+            except core.PermissionDenied as e:
+                results.append((tc.function.name, e))
+                payload = json.dumps({"error": "permission_denied", "message": str(e)}, ensure_ascii=False)
+            msgs.append({"role": "tool", "tool_call_id": tc.id, "content": payload[:12000]})
+    return {"text": "도구 호출이 너무 많아 답변을 마치지 못했어요.", "calls": calls, "results": results}
+
+
+SYSTEM_ENTRY = """너는 회계 장부 입력 도우미다. 입력 문장을 보고 아래 JSON만 출력한다.
+{"budget_id": 예산 목록 중 하나, "amount": 정수(원), "vendor": "공급사-000" 또는 null, "date": "YYYY-MM-DD" 또는 null, "reason": "선택 이유 한 문장"}
+- 분류(지출 항목)는 출력하지 않는다. 예산 ID만 고르면 분류는 시스템이 예산에서 가져온다.
+- 과거 유사 기록과 거래처 이력을 근거로 예산 ID를 고른다.
+- 연도가 없으면 2026년으로 본다."""
+
+
+def pick_for_entry(store: core.Store, text: str) -> dict | None:
+    """Context Engineering + RAG: 예산 목록 + 과거 유사 기록 + 거래처 이력을 컨텍스트로 넣어 예산 ID 선택."""
+    b = store.budget[store.budget["half"] == core.CURRENT_HALF][["budget_id", "dept", "item", "basis"]]
+    sims = core.similar_records(store, text, k=6)[["description", "item", "budget_id", "counterparty"]]
+    ctx = (
+        "## 2026-H2 예산 목록\n" + b.to_csv(index=False)
+        + "\n## 과거 유사 기록 (검색 결과)\n" + sims.to_csv(index=False)
+        + "\n## 입력\n" + text
+    )
+    try:
+        r = _client().chat.completions.create(
+            model=MODEL, temperature=0, response_format={"type": "json_object"},
+            messages=[{"role": "system", "content": SYSTEM_ENTRY}, {"role": "user", "content": ctx}],
+        )
+        return json.loads(r.choices[0].message.content)
+    except Exception:
+        return None

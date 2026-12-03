@@ -1,0 +1,24 @@
+date,title,kind,event_id
+2026-09-01,하반기 신규 채용,행사,EVT-013
+2026-09-02,사내 AI 기술 교육,행사,EVT-014
+2026-09-03,하반기 교육 오리엔테이션과 학습 로드맵,교육 세션,EDU-2026-H2-01
+2026-09-10,개발환경 세팅과 AI 개발 기초,교육 세션,EDU-2026-H2-02
+2026-09-17,Harness·Loop Engineering과 최소 Agent Loop,교육 세션,EDU-2026-H2-03
+2026-10-01,웹 크롤링과 Playwright MCP,교육 세션,EDU-2026-H2-04
+2026-10-08,Context Engineering과 RAG,교육 세션,EDU-2026-H2-05
+2026-10-15,RAG 품질 개선: Hybrid Search·Reranker,교육 세션,EDU-2026-H2-06
+2026-10-22,MCP 구조와 보안,교육 세션,EDU-2026-H2-07
+2026-10-24,사내 해커톤,행사,EVT-015
+2026-10-29,LangChain·LangGraph LLM Agent,교육 세션,EDU-2026-H2-08
+2026-11-05,GraphRAG와 LLM Wiki,교육 세션,EDU-2026-H2-09
+2026-11-12,Agent 평가와 LLMOps,교육 세션,EDU-2026-H2-10
+2026-11-19,LLM Agent 미니 해커톤,교육 세션,EDU-2026-H2-11
+2026-11-26,Transformer와 Hugging Face,교육 세션,EDU-2026-H2-12
+2026-11-27,산학협력 프로그램 기획,행사,EVT-017
+2026-12-03,Fine-tuning과 LoRA,교육 세션,EDU-2026-H2-13
+2026-12-10,Model Serving과 Adapter 배포,교육 세션,EDU-2026-H2-14
+2026-12-17,하반기 프로젝트 발표 리허설,행사,
+2026-12-19,하반기 프로젝트 발표회,행사,EVT-016
+2026-12-24,Agent Orchestration,교육 세션,EDU-2026-H2-15
+2026-12-30,하반기 회계 결산,결산,
+2026-12-31,하반기 교육 회고와 다음 커리큘럼 개선,행사,
