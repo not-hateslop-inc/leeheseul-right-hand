@@ -29,6 +29,13 @@ USERS = {
     "박헤슬": {"role": "운영·기획부", "dept": "운영·기획부", "scope": "운영·기획부", "rule": "POL-004"},
 }
 DEPTS = ["교육·지식관리부", "운영·기획부", "재무·회계부"]
+DEFAULT_PASSWORD = "1234"  # 초기 비밀번호. .env의 PW_<이름>=... 으로 사용자별 변경
+
+
+def check_password(user: str, pw: str) -> bool:
+    import hmac, os
+    expected = os.getenv(f"PW_{user}") or DEFAULT_PASSWORD
+    return user in USERS and hmac.compare_digest(pw.encode(), expected.encode())
 
 OPEN_UNPAID = {"승인"}
 UNDER_REVIEW = {"요청", "검토 중"}

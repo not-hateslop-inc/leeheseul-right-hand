@@ -40,6 +40,18 @@ with st.sidebar:
     st.caption("실수를 막고 접근 권한을 관리하는 회계 AI 비서")
     user = st.selectbox("사용자", list(core.USERS), index=1,
                         format_func=lambda u: f"{u} · {core.USERS[u]['role']}")
+    if st.session_state.get("authed") != user:  # 사용자를 바꾸면 다시 로그인
+        with st.form("login"):
+            pw = st.text_input("비밀번호", type="password")
+            if st.form_submit_button("로그인", type="primary"):
+                if core.check_password(user, pw):
+                    st.session_state["authed"] = user
+                    st.rerun()
+                st.error("비밀번호가 틀렸어요.")
+        st.stop()
+    if st.button("로그아웃"):
+        st.session_state.pop("authed")
+        st.rerun()
     u = core.USERS[user]
     st.info(f"**권한** {u['rule']}\n\n" + ("전체 부서 조회" if u["scope"] is None else f"{u['scope']} 기록만 조회"))
     st.write(f"🤖 AI 모드: **{'LLM (' + llm.MODEL + ')' if AI_ON else '규칙 기반'}**")
