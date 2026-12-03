@@ -66,6 +66,8 @@ streamlit run app.py
 OPENAI_API_KEY=sk-...
 # 선택
 OPENAI_MODEL=gpt-4o-mini
+# 선택. gpt-6-luna, gpt-5.5처럼 도구 호출에 추론 끄기가 필요한 모델만 none
+OPENAI_REASONING_EFFORT=
 # 선택, 없으면 1234
 PW_이헤슬=새비밀번호
 ```
@@ -73,6 +75,15 @@ PW_이헤슬=새비밀번호
 주석은 `#`으로 시작하는 별도 줄에 적어야 합니다. 값 뒤에 붙인 `# ...`는 값의 일부로 읽힙니다.
 
 - **API 키 없이도 전 기능이 동작합니다** (규칙 기반 모드). 키를 넣으면 사이드바에 `AI 모드: LLM (gpt-4o-mini)`가 표시됩니다.
+- 모델별 설정 (Chat Completions + 도구 호출 기준으로 확인):
+
+  | 모델 | `OPENAI_REASONING_EFFORT` |
+  |---|---|
+  | `gpt-4o-mini`, `gpt-4.1`, `gpt-5.1` | 비워 둠 |
+  | `gpt-6-luna`, `gpt-5.5` | `none` |
+  | `gpt-5`, `gpt-5-mini`, `gpt-6.1-sol`, `gpt-6.2-sol`, `o3` | 지원 안 됨 (온도 0 또는 도구 호출 제한) |
+
+- LLM 호출이 실패하면(모델 이름 오류, 설정 오류, 네트워크 오류) 화면에 경고를 띄우고 규칙 기반으로 답합니다.
 - 셸에 이미 설정한 환경변수가 있으면 그 값이 `.env`보다 우선합니다.
 - `.env`를 바꾼 뒤에는 앱을 다시 실행해야 반영됩니다.
 

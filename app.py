@@ -125,9 +125,14 @@ with T["💬 조회"]:
         with st.chat_message("user"):
             st.write(q)
         with st.chat_message("assistant"):
+            out = None
             if AI_ON:
-                with st.spinner("도구를 고르는 중…"):
-                    out = llm.answer(store, user, q)
+                try:
+                    with st.spinner("도구를 고르는 중…"):
+                        out = llm.answer(store, user, q)
+                except Exception as e:  # 모델 이름·설정 오류, 네트워크 오류 → 규칙 기반으로 답
+                    st.warning(f"LLM 호출에 실패해 규칙 기반으로 답해요. ({type(e).__name__}: {str(e)[:150]})")
+            if out:
                 st.write(out["text"])
                 for (name, args), (_, res) in zip(out["calls"], out["results"]):
                     with st.expander(f"🔧 {name}({args})", expanded=True):

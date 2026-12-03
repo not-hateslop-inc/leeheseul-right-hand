@@ -31,6 +31,9 @@ def _load_env(path: Path = Path(__file__).with_name(".env")) -> None:
 _load_env()
 
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+# gpt-6-luna·gpt-5.5처럼 도구 호출에 추론 끄기가 필요한 모델은 .env에 OPENAI_REASONING_EFFORT=none
+_EFFORT = os.getenv("OPENAI_REASONING_EFFORT")
+OPTS = {"temperature": 0, **({"reasoning_effort": _EFFORT} if _EFFORT else {})}
 
 
 def available() -> bool:
@@ -74,7 +77,7 @@ def answer(store: core.Store, user: str, question: str) -> dict:
     ]
     calls, results = [], []
     for _ in range(3):
-        r = client.chat.completions.create(model=MODEL, messages=msgs, tools=core.tool_spec(), temperature=0)
+        r = client.chat.completions.create(model=MODEL, messages=msgs, tools=core.tool_spec(), **OPTS)
         m = r.choices[0].message
         if not m.tool_calls:
             return {"text": m.content, "calls": calls, "results": results}
@@ -111,7 +114,7 @@ def pick_for_entry(store: core.Store, text: str) -> dict | None:
     )
     try:
         r = _client().chat.completions.create(
-            model=MODEL, temperature=0, response_format={"type": "json_object"},
+            model=MODEL, **OPTS, response_format={"type": "json_object"},
             messages=[{"role": "system", "content": SYSTEM_ENTRY}, {"role": "user", "content": ctx}],
         )
         return json.loads(r.choices[0].message.content)
