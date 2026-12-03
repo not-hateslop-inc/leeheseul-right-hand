@@ -66,8 +66,8 @@ T = dict(zip(tabs, st.tabs(tabs)))
 
 # ------------------------------------------------------------------ 조회 결과 렌더링
 def render(name, res):
-    if isinstance(res, core.PermissionDenied):
-        st.error(f"🔒 {res}")
+    if isinstance(res, Exception):  # 권한 거절(🔒) 또는 잘못된 인자
+        st.error(f"{'🔒 ' if isinstance(res, core.PermissionDenied) else ''}{res}")
         return
     if name == "get_budget_status":
         show_df(res)
@@ -96,7 +96,7 @@ def render_timeline(tl):
 
 
 def rule_summary(name, res) -> str:
-    if isinstance(res, core.PermissionDenied):
+    if isinstance(res, Exception):
         return ""
     if name == "get_budget_status":
         r = res.sort_values("remaining")

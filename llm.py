@@ -53,7 +53,9 @@ def _client():
 
 def _jsonable(x):
     if isinstance(x, pd.DataFrame):
-        return x.to_dict("records")
+        # 합계는 코드가 계산해 넘긴다 (LLM이 행을 직접 더하면 틀림)
+        money = [c for c in core.MONEY_COLS if c in x]
+        return {"rows": x.to_dict("records"), "totals": {c: int(x[c].sum()) for c in money}} if money else x.to_dict("records")
     if isinstance(x, dict):
         return {k: _jsonable(v) for k, v in x.items()}
     return x
@@ -61,11 +63,15 @@ def _jsonable(x):
 
 SYSTEM_QA = """너는 주식회사 헤이트슬롭 재무·회계부의 AI 비서 '이헤슬비서'이다.
 규칙:
-- 금액은 반드시 도구 결과에 있는 숫자만 사용한다. 직접 더하거나 추정하지 않는다.
+- 금액은 반드시 도구 결과에 있는 숫자만 사용한다. 직접 더하거나 추정하지 않는다. 합계는 도구 결과의 totals를 그대로 쓴다.
 - 답변 끝에 근거 기록 ID(BUD-, TXN-, CLM-, PAY-, EVT-)를 '근거:'로 나열한다.
 - 도구가 권한 오류를 돌려주면 그 사유를 그대로 정중히 안내하고 다른 부서 데이터를 추측하지 않는다.
 - 한국어로 3~6문장, 금액은 1,234,000원 형식.
+- 반기: 이번 반기 2026-H2, 지난 반기 2026-H1, 그 전 반기 2025-H2.
 현재 사용자: {user} ({role}). 데이터 기준일: {base}."""
+
+
+MAX_ROUNDS = 5  # 도구 호출 차례 수 (반기·부서별 비교 질문은 3~4차례 필요)
 
 
 def answer(store: core.Store, user: str, question: str) -> dict:
@@ -76,8 +82,10 @@ def answer(store: core.Store, user: str, question: str) -> dict:
         {"role": "user", "content": question},
     ]
     calls, results = [], []
-    for _ in range(3):
-        r = client.chat.completions.create(model=MODEL, messages=msgs, tools=core.tool_spec(), **OPTS)
+    for i in range(MAX_ROUNDS + 1):
+        # 마지막 차례에는 도구를 막아, 비교 질문처럼 호출이 많아도 모은 결과로 반드시 답하게 한다
+        last = {"tool_choice": "none"} if i == MAX_ROUNDS else {}
+        r = client.chat.completions.create(model=MODEL, messages=msgs, tools=core.tool_spec(), **last, **OPTS)
         m = r.choices[0].message
         if not m.tool_calls:
             return {"text": m.content, "calls": calls, "results": results}
@@ -89,9 +97,10 @@ def answer(store: core.Store, user: str, question: str) -> dict:
                 res = core.run_tool(store, user, tc.function.name, args)
                 results.append((tc.function.name, res))
                 payload = json.dumps(_jsonable(res), ensure_ascii=False, default=str)
-            except core.PermissionDenied as e:
+            except (core.PermissionDenied, ValueError) as e:
                 results.append((tc.function.name, e))
-                payload = json.dumps({"error": "permission_denied", "message": str(e)}, ensure_ascii=False)
+                kind = "permission_denied" if isinstance(e, core.PermissionDenied) else "invalid_argument"
+                payload = json.dumps({"error": kind, "message": str(e)}, ensure_ascii=False)
             msgs.append({"role": "tool", "tool_call_id": tc.id, "content": payload[:12000]})
     return {"text": "도구 호출이 너무 많아 답변을 마치지 못했어요.", "calls": calls, "results": results}
 

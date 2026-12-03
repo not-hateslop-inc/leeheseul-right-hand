@@ -19,6 +19,8 @@ DATA_DIR = Path(__file__).parent / "data"
 BASE_DATE = date(2026, 11, 26)      # 데이터 기준일
 CLOSING_DATE = date(2026, 12, 30)   # 하반기 회계 결산일 (사내 일정)
 CURRENT_HALF = "2026-H2"
+HALVES = ["2025-H2", "2026-H1", "2026-H2"]  # data/halves.csv 순서
+MONEY_COLS = ["allocated", "spent", "approved_unpaid", "under_review", "remaining", "amount"]  # 합계를 내는 금액 칸
 APPROVAL_LIMIT = 300_000            # POL-007/008
 LATE_CLAIM_DAYS = 14
 
@@ -520,8 +522,9 @@ def save_entry(store: Store, draft: dict) -> str:
 # ---------------------------------------------------------------- 조회 도구 (Agent가 호출)
 def tool_spec():
     return [
-        {"type": "function", "function": {"name": "get_budget_status", "description": "부서별·예산 ID별 편성액, 집행액, 승인 미지급액, 검토 중 요청액, 잔여 예산 조회",
-            "parameters": {"type": "object", "properties": {"dept": {"type": "string", "enum": DEPTS, "description": "부서. 생략하면 볼 수 있는 전체"}}}}},
+        {"type": "function", "function": {"name": "get_budget_status", "description": "부서별·예산 ID별 편성액, 집행액, 승인 미지급액, 검토 중 요청액, 잔여 예산 조회. 반기 비교는 반기마다 한 번씩 호출",
+            "parameters": {"type": "object", "properties": {"dept": {"type": "string", "enum": DEPTS, "description": "부서. 생략하면 볼 수 있는 전체"},
+                                                            "half": {"type": "string", "enum": HALVES, "description": f"반기. 생략하면 이번 반기({CURRENT_HALF})"}}}}},
         {"type": "function", "function": {"name": "get_open_items", "description": "아직 지급되지 않은 정산요청·지급예정(승인 미지급, 검토 중) 목록. '앞으로 나갈 돈', '처리 안 된 요청'",
             "parameters": {"type": "object", "properties": {"dept": {"type": "string", "enum": DEPTS}}}}},
         {"type": "function", "function": {"name": "get_fund_status", "description": "회사 전체 이번 반기 자금 현황: 잔액, 승인 미지급액, 지급 반영 잔액, 검토 중 요청액, 남은 예상 입금",
@@ -534,7 +537,10 @@ def tool_spec():
 def run_tool(store: Store, user: str, name: str, args: dict):
     dept = args.get("dept") or None
     if name == "get_budget_status":
-        return budget_status(store, user, dept=dept)
+        half = args.get("half") or CURRENT_HALF
+        if half not in HALVES:
+            raise ValueError(f"반기 '{half}'는 없어요. 가능한 반기: {', '.join(HALVES)}")
+        return budget_status(store, user, half=half, dept=dept)
     if name == "get_open_items":
         return open_items(store, user, dept=dept)
     if name == "get_fund_status":
