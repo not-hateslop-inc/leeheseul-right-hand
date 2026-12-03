@@ -7,10 +7,28 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 import pandas as pd
 
 import core
+
+
+def _load_env(path: Path = Path(__file__).with_name(".env")) -> None:
+    """프로젝트 폴더의 .env를 읽는다. 이미 설정된 환경변수는 덮어쓰지 않는다."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        val = val.strip().strip('"').strip("'")
+        if val:  # 빈 값(OPENAI_API_KEY=)은 무시 → 규칙 기반 모드 유지
+            os.environ.setdefault(key.strip(), val)
+
+
+_load_env()
 
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 

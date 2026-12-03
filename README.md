@@ -40,11 +40,12 @@ streamlit run app.py
 ```
 
 - **API 키 없이도 전 기능이 동작합니다** (규칙 기반 모드).
-- LLM Agent를 켜려면 실행 전에 키를 설정하세요.
-  ```bash
-  export OPENAI_API_KEY=sk-...        # Windows PowerShell: $env:OPENAI_API_KEY="sk-..."
-  export OPENAI_MODEL=gpt-4o-mini     # 선택
+- LLM Agent를 켜려면 `.env.example`을 `.env`로 복사하고 키를 넣으세요. `.env`는 `.gitignore`에 들어 있어 커밋되지 않습니다.
   ```
+  OPENAI_API_KEY=sk-...
+  OPENAI_MODEL=gpt-4o-mini     # 선택
+  ```
+  이미 셸에 설정한 환경변수가 있으면 그 값이 우선합니다.
 - 데이터는 `data/`에 있습니다. 공통 원본(Google Sheets, 사내 캘린더)은 읽기 전용이라 CSV 사본으로 옮겨 사용했고, 새 기록은 `output/new_transactions.csv`에만 저장합니다.
 
 ## AI와 5기 세션 주제 적용
